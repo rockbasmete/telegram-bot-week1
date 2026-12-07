@@ -1,0 +1,72 @@
+@startuml C4-Component
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Component — Bot Server (Node.js + Hono)
+
+Container_Ext(ltClient, "localtunnel client", "Пробрасывает HTTPS-запросы на localhost:3000")
+System_Ext(telegram, "Telegram Bot API", "setWebhook / sendMessage")
+System_Ext(weatherApi, "WeatherAPI.com", "Погода (current.json)")
+System_Ext(frankfurter, "Frankfurter", "Курсы валют (/v1/latest)")
+System_Ext(catfact, "catfact.ninja", "Факты о кошках (/fact)")
+
+Container_Boundary(server, "Bot Server (Node.js + Hono)") {
+
+  Component(bootstrap, "Bootstrap", "index.mjs", "Собирает app через createApp(),\nзапускает HTTP-сервер (serve :3000),\nпри старте регистрирует webhook в Telegram\n(setWebhook с url + secret_token)")
+
+  Component(appBuilder, "App Builder", "presentation/app.mjs", "createApp(): создаёт Hono-приложение,\nмонтирует роутеры (route '/telegram'),\nобработчик notFound → 404")
+
+  Component(webhookRouter, "Telegram Webhook Router", "presentation/telegram-webhook.router.mjs", "POST /webhook:\nпроверяет X-Telegram-Bot-Api-Secret-Token\n(403 при несовпадении),\nизвлекает { id, text } и вызывает диспетчер")
+
+  Component(jsonPretty, "jsonPretty helper", "presentation/json-pretty.mjs", "Форматированный JSON-ответ\n(Content-Type: application/json)")
+
+  Component(handleMessage, "handleMessageUseCase", "application/handle-message-use-case.mjs", "Диспетчер команд:\nразбирает текст, вызывает use case команды,\nотвечает подсказкой на некорректный ввод")
+
+  Component(startUc, "startUseCase", "application/start-use-case.mjs", "Команда /start:\nприветствие и список команд")
+
+  Component(weatherUc, "getWeatherUseCase", "application/get-weather-use-case.mjs", "Команда /weather:\nформирует текст ответа из данных погоды,\nобрабатывает CITY_NOT_FOUND / NO_API_KEY")
+
+  Component(convertUc, "convertCurrencyUseCase", "application/convert-currency-use-case.mjs", "Команда /convert:\nсчитает сумму в USD по курсу,\nUSD→USD = 1, обрабатывает CURRENCY_NOT_FOUND")
+
+  Component(catFactUc, "getCatFactUseCase", "application/get-cat-fact-use-case.mjs", "Команда /catfact (⭐):\nслучайный факт о кошках")
+
+  Component(telegramClient, "telegramApiClient", "adapters/telegram-api-client.mjs", "Клиент Telegram Bot API:\ngetUpdates, sendMessage, setWebhook")
+
+  Component(weatherClient, "weatherApiClient", "adapters/weather-api-client.mjs", "Клиент WeatherAPI.com:\ngetCurrentWeather(city) → данные погоды,\nошибки с кодом в message")
+
+  Component(frankfurterClient, "frankfurterApiClient", "adapters/frankfurter-api-client.mjs", "Клиент Frankfurter:\ngetRateToUsd(currency) → { rate, date },\n404 → CURRENCY_NOT_FOUND")
+
+  Component(catFactClient, "catFactApiClient", "adapters/cat-fact-api-client.mjs", "Клиент catfact.ninja:\ngetFact() → { fact }")
+
+  ComponentDb(secrets, "Config / Secrets", "token.mjs", "TOKEN, WEBHOOK_SECRET, WEATHER_API_KEY")
+}
+
+Rel(ltClient, webhookRouter, "POST /telegram/webhook", "HTTP")
+Rel(bootstrap, appBuilder, "createApp()")
+Rel(appBuilder, webhookRouter, "app.route('/telegram', router)")
+Rel(webhookRouter, jsonPretty, "Ответ 403")
+Rel(webhookRouter, secrets, "WEBHOOK_SECRET", "import")
+Rel(webhookRouter, handleMessage, "execute({ id, text })")
+Rel(handleMessage, startUc, "/start")
+Rel(handleMessage, weatherUc, "/weather <город>")
+Rel(handleMessage, convertUc, "/convert <сумма> <валюта>")
+Rel(handleMessage, catFactUc, "/catfact")
+Rel(startUc, telegramClient, "sendMessage")
+Rel(weatherUc, telegramClient, "sendMessage")
+Rel(convertUc, telegramClient, "sendMessage")
+Rel(catFactUc, telegramClient, "sendMessage")
+Rel(handleMessage, telegramClient, "Подсказки на ошибки ввода", "sendMessage")
+Rel(weatherUc, weatherClient, "getCurrentWeather(city)")
+Rel(convertUc, frankfurterClient, "getRateToUsd(currency)")
+Rel(catFactUc, catFactClient, "getFact()")
+Rel(telegramClient, telegram, "HTTPS", "Bot API")
+Rel(weatherClient, weatherApi, "GET current.json", "HTTPS, API key")
+Rel(frankfurterClient, frankfurter, "GET /v1/latest", "HTTPS")
+Rel(catFactClient, catfact, "GET /fact", "HTTPS")
+Rel(bootstrap, secrets, "TOKEN, WEBHOOK_SECRET", "import")
+Rel(telegramClient, secrets, "TOKEN, WEBHOOK_SECRET", "import")
+Rel(weatherClient, secrets, "WEATHER_API_KEY", "import")
+Rel(bootstrap, telegram, "setWebhook(url, secret_token)", "HTTPS")
+
+@enduml

@@ -1,0 +1,40 @@
+@startuml C4-Container
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Container — Telegram Bot Backend (08-homework)
+
+Person(user, "Пользователь", "Клиент Telegram")
+
+System_Ext(telegram, "Telegram Platform / Bot API", "Доставка updates, Bot API")
+System_Ext(ltCloud, "localtunnel cloud (loca.lt)", "Публичный HTTPS endpoint")
+System_Ext(weatherApi, "WeatherAPI.com", "API погоды, требует API-ключ")
+System_Ext(frankfurter, "Frankfurter", "API курсов валют, без ключа")
+System_Ext(catfact, "catfact.ninja", "API фактов о кошках, без ключа")
+
+System_Boundary(botBackend, "Telegram Bot Backend — машина разработчика") {
+
+  Container(devRunner, "Dev Runner", "Node.js CLI (dev.mjs)", "Оркестратор: поднимает туннель,\nпарсит 'your url is: ...' из stdout,\nзапускает сервер с WEBHOOK_URL,\nперезапускает туннель при падении")
+
+  Container(ltClient, "localtunnel client", "npx localtunnel --port 3000", "Дочерний процесс: держит постоянное\nсоединение с loca.lt и пробрасывает\nзапросы на localhost")
+
+  Container(server, "Bot Server", "Node.js + Hono (index.mjs)", "HTTP-сервер :3000.\nEndpoint: POST /telegram/webhook.\nДиспетчеризует команды,\nвызывает внешние API, отвечает sendMessage")
+
+  Container(secrets, "Config / Secrets", "token.mjs (в .gitignore)", "TOKEN бота, WEBHOOK_SECRET, WEATHER_API_KEY")
+}
+
+Rel(user, telegram, "Сообщения боту")
+Rel(telegram, ltCloud, "POST https://<random>.loca.lt/telegram/webhook", "HTTPS")
+Rel(ltCloud, ltClient, "Проксирование запроса", "постоянное соединение")
+Rel(ltClient, server, "POST /telegram/webhook", "HTTP, localhost:3000")
+
+Rel(devRunner, ltClient, "spawn + чтение URL", "stdout")
+Rel(devRunner, server, "spawn с env WEBHOOK_URL", "process env")
+Rel(server, telegram, "setWebhook, sendMessage", "HTTPS, Bot API")
+Rel(server, weatherApi, "Запрос прогноза", "HTTPS, API key")
+Rel(server, frankfurter, "Запрос курса валют", "HTTPS")
+Rel(server, catfact, "Запрос факта о кошках", "HTTPS")
+Rel(server, secrets, "Читает TOKEN, WEBHOOK_SECRET, WEATHER_API_KEY", "ESM import")
+
+@enduml

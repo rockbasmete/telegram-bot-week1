@@ -1,0 +1,30 @@
+@startuml C4-Context
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+LAYOUT_WITH_LEGEND()
+
+title System Context — Telegram Bot (08-homework)
+
+Person(user, "Пользователь", "Пишет сообщения боту\nиз клиента Telegram")
+
+System(botBackend, "Telegram Bot Backend", "Node.js + Hono, запускается локально.\nПринимает updates через webhook,\nвыполняет команды /start, /weather, /convert, /catfact")
+
+System_Ext(telegram, "Telegram Platform / Bot API", "Принимает сообщения от пользователей,\nдоставляет updates на webhook,\nпредоставляет API (setWebhook, sendMessage)")
+
+System_Ext(localtunnel, "localtunnel (loca.lt)", "Внешний SaaS: публичный HTTPS-адрес,\nпроксирующий запросы на localhost разработчика")
+
+System_Ext(weatherApi, "WeatherAPI.com", "Внешний API погоды (current.json).\nБесплатный, требует API-ключ")
+
+System_Ext(frankfurter, "Frankfurter", "Внешний API курсов валют.\nБесплатный, без ключа")
+
+System_Ext(catfact, "catfact.ninja", "Внешний API случайных фактов о кошках.\nБесплатный, без ключа")
+
+Rel(user, telegram, "Отправляет сообщения боту", "Telegram client (MTProto)")
+Rel(telegram, localtunnel, "POST update на webhook URL", "HTTPS + X-Telegram-Bot-Api-Secret-Token")
+Rel(localtunnel, botBackend, "Пробрасывает HTTP-запрос", "HTTPS → localhost:3000")
+Rel(botBackend, telegram, "setWebhook, sendMessage", "HTTPS, Bot API")
+Rel(botBackend, weatherApi, "GET current.json?q=<город>", "HTTPS, API key")
+Rel(botBackend, frankfurter, "GET latest?base=<валюта>&symbols=USD", "HTTPS")
+Rel(botBackend, catfact, "GET /fact", "HTTPS")
+
+@enduml

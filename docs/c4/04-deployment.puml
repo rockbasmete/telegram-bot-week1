@@ -1,0 +1,51 @@
+@startuml C4-Deployment
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Deployment.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Deployment — Telegram Bot (dev-окружение, 08-homework)
+
+Deployment_Node(userDevice, "Устройство пользователя", "Smartphone / Desktop") {
+  Deployment_Node(tgClient, "Telegram client", "iOS / Android / Desktop app")
+}
+
+Deployment_Node(tgCloud, "Telegram Cloud", "Telegram infrastructure") {
+  Deployment_Node(botApi, "Bot API", "api.telegram.org:443")
+}
+
+Deployment_Node(ltCloud, "localtunnel cloud", "loca.lt:443") {
+  Deployment_Node(ltServer, "Tunnel server", "Публичный endpoint *.loca.lt")
+}
+
+Deployment_Node(weatherNode, "WeatherAPI.com", "api.weatherapi.com:443")
+
+Deployment_Node(frankfurterNode, "Frankfurter", "api.frankfurter.dev:443")
+
+Deployment_Node(catfactNode, "catfact.ninja", "catfact.ninja:443")
+
+Deployment_Node(devMachine, "Машина разработчика", "macOS") {
+  Deployment_Node(node1, "Dev Runner", "Node.js процесс (npm run dev)") {
+    Container(devMjs, "dev.mjs", "Node.js CLI", "Оркестратор туннеля и сервера")
+  }
+  Deployment_Node(node2, "Bot Server", "Node.js процесс :3000") {
+    Container(indexMjs, "index.mjs + presentation/", "Node.js + Hono", "HTTP-сервер, webhook endpoint,\nкоманды /start, /weather, /convert, /catfact")
+  }
+  Deployment_Node(node3, "localtunnel client", "npx localtunnel --port 3000")
+  Deployment_Node(secretsNode, "Файловая система") {
+    Container(tokenMjs, "token.mjs", "файл конфигурации", "TOKEN, WEBHOOK_SECRET, WEATHER_API_KEY")
+  }
+}
+
+Rel(tgClient, botApi, "Сообщения боту", "MTProto / HTTPS")
+Rel(botApi, ltServer, "POST update", "HTTPS, secret token header")
+Rel(ltServer, node3, "Проксирование", "TLS, постоянное соединение")
+Rel(node3, node2, "POST /telegram/webhook", "HTTP, localhost:3000")
+Rel(node1, node3, "spawn, чтение URL", "stdout")
+Rel(node1, node2, "spawn с env WEBHOOK_URL")
+Rel(node2, botApi, "setWebhook / sendMessage", "HTTPS, :443")
+Rel(node2, weatherNode, "GET current.json", "HTTPS, API key")
+Rel(node2, frankfurterNode, "GET /v1/latest", "HTTPS")
+Rel(node2, catfactNode, "GET /fact", "HTTPS")
+Rel(node2, tokenMjs, "import secrets", "fs")
+
+@enduml

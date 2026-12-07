@@ -1,0 +1,16 @@
+{
+  "name": "08-homework",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node index.mjs",
+    "dev": "node dev.mjs",
+    "tunnel": "cloudflared tunnel --protocol http2 --url http://localhost:3000"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.19.0",
+    "hono": "^4.10.0",
+    "undici": "^8.14.1"
+  }
+}
